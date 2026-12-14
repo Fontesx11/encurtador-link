@@ -75,6 +75,18 @@ ALTER TABLE public.links ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
+-- Name: links_shorts_code_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.links_shorts_code_seq
+    START WITH 14000000
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
 -- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -142,4 +154,5 @@ ALTER TABLE ONLY public.access
 --
 
 INSERT INTO public.schema_migrations (version) VALUES
-    ('20261106203711');
+    ('20261106203711'),
+    ('20261109231234');

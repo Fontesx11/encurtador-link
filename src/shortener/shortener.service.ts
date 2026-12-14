@@ -1,6 +1,5 @@
-import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
-import { randomInt } from 'crypto';
-import { DataSource, FindManyOptions, FindOneOptions, QueryFailedError, Repository } from 'typeorm';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource, FindManyOptions, FindOneOptions, Repository } from 'typeorm';
 import { Link } from './entities/link.entity';
 import { Access } from './entities/access.entity';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -27,47 +26,42 @@ export class ShortenerService {
     }
 
     async short(original_link: string): Promise<ShortenResponse> {
+        const code = this.encodeBase62(await this.nextSeqNumber())
 
-        const MAX_ATTEMPTS = 3
+        const link = this.linksRepository.create({
+            originalLink: original_link,
+            shortCode: code,
+        })
 
+        await this.linksRepository.save(link)
 
-        for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            const code = this.generateShortCode(7)
-
-            try {
-
-                const link = this.linksRepository.create({
-                    originalLink: original_link,
-                    shortCode: code,
-                })
-
-                await this.linksRepository.save(link)
-
-                return {
-                    short_url: `${this.baseUrl}/${code}`,
-                    original_url: original_link,
-                }
-            } catch (error) {
-                if (error instanceof QueryFailedError && error.driverError.code === '23505') {
-                    continue
-                }
-
-
-                throw error
-            }
+        return {
+            short_url: `${this.baseUrl}/${code}`,
+            original_url: original_link,
         }
-        throw new InternalServerErrorException('Could not generate a unique short code')
     }
 
-    private generateShortCode(length: number): string {
-        let code = ''
+    private async nextSeqNumber(): Promise<number> {
+        const [row] = await this.dataSource.query<{ seq_number: string }[]>(
+            "SELECT nextval('links_shorts_code_seq') AS seq_number",
+        )
 
-        for (let i = 0; i < length; i++) {
-            const index = randomInt(ALPHABET.length)
-            code += ALPHABET[index]
+        return Number(row.seq_number)
+    }
+
+    private encodeBase62(seq_number: number): string {
+        if (seq_number === 0) return ALPHABET[0]
+
+        let code_base_62 = ''
+        let seq_number_62 = seq_number
+
+        while (seq_number_62 > 0) {
+            const resto = seq_number_62 % ALPHABET.length
+            code_base_62 = ALPHABET[resto] + code_base_62
+            seq_number_62 = Math.floor(seq_number_62 / ALPHABET.length)
         }
 
-        return code
+        return code_base_62
     }
 
     async find(options: FindManyOptions<Link>, mode: 'many'): Promise<Link[]>;
